@@ -102,7 +102,7 @@ try{NK=localStorage.getItem('nfNick')||''}catch(e){}
 const ERR=[['room not found','找不到这个房间，请检查房间号'],['wrong password','房间密码不正确'],['room is full','房间已满'],['game already started','游戏已经开始，无法加入'],['already in','你已经在一个房间里，请先退出'],['nickname','昵称需要 1–12 个字'],['seat taken','这个座位已被占用'],['only the host','只有房主可以这样操作'],['not signed in','登录失败，请刷新页面重试'],['role total','角色总数必须等于玩家人数'],['wolf','狼人数量不合理']];
 function zh(e){let t=(e&&e.message)||String(e);for(const [k,v] of ERR)if(t.includes(k))return v;return '操作失败：'+t}
 function alertBox(t){open2(`<div style="background:#21141a;border:1px solid var(--gold);border-radius:10px;padding:20px"><p style="font-size:14px;line-height:1.8;margin-top:0">${t}</p><button class="btn" onclick="closeM()">好的</button></div>`)}
-async function initSb(){try{if(!window.supabase)throw new Error('无法加载联机组件，请检查网络');sb=supabase.createClient(SB_URL,SB_KEY);let {data}=await sb.auth.getSession();if(data.session)me=data.session.user.id;else{let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;me=r.data.user.id}
+async function initSb(){try{if(!window.supabase)throw new Error('无法加载联机组件，请检查网络');sb=supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'nf-auth-'+(new URLSearchParams(location.search).get('as')||'')}});let {data}=await sb.auth.getSession();if(data.session)me=data.session.user.id;else{let r=await sb.auth.signInAnonymously();if(r.error)throw r.error;me=r.data.user.id}
 let q=await sb.from('nf_members').select('room_id').eq('user_id',me).limit(1);if(q.data&&q.data.length)enter(q.data[0].room_id);else{let c=new URLSearchParams(location.search).get('room');if(c)joinUI(c)}}catch(e){sb=null;alertBox('联机服务连接失败：'+zh(e))}}
 function joinUI(code){open2(`<div style="background:#21141a;border:1px solid var(--gold);border-radius:10px;padding:20px"><h3 style="margin-top:0;color:var(--paper)">加入房间</h3><div class="rr"><span>房间号</span><input id="jc" inputmode="numeric" maxlength="6" value="${esc(code||'')}"></div><div class="rr"><span>昵称</span><input id="jn" maxlength="12" value="${esc(NK)}"></div><div class="rr"><span>密码</span><input id="jp" placeholder="没有可留空" maxlength="20"></div><div class="acts"><button class="btn" onclick="doJoin()">加入</button><button class="btn g" onclick="closeM()">取消</button></div><p id="je" class="tt" style="color:#e2a46d"></p></div>`)}
 async function doJoin(){if(!sb){je.textContent='联机服务尚未连接，请刷新页面';return}let c=jc.value.trim(),n=jn.value.trim();if(!/^\d{6}$/.test(c)){je.textContent='请输入 6 位房间号';return}if(!n){je.textContent='请输入昵称';return}NK=n;try{localStorage.setItem('nfNick',n)}catch(e){}let r=await sb.rpc('nf_join_room',{p_code:c,p_nick:n,p_password:jp.value});if(r.error){je.textContent=zh(r.error);return}closeM();enter(r.data)}
@@ -133,9 +133,9 @@ function cpEnsure(){cp.innerHTML=`<div id="ml"></div><div class="em">${['😀','
 function chatInit(){msgs=[];unread=0;cpOpen=false;cp.classList.remove('show');cpEnsure();loadMsgs(true);if(chatCh)sb.removeChannel(chatCh);chatCh=sb.channel('nfc-'+rid).on('postgres_changes',{event:'INSERT',schema:'public',table:'nf_messages',filter:'room_id=eq.'+rid},p=>addMsg(p.new)).subscribe();updDock()}
 async function loadMsgs(first){if(!rid)return;let id=rid,r=await sb.from('nf_messages').select('*').eq('room_id',id).order('created_at',{ascending:false}).limit(50);if(id!==rid||!r.data)return;r.data.reverse().forEach(m=>addMsg(m,first))}
 function addMsg(m,quiet){if(msgs.some(x=>x.id===m.id))return;msgs.push(m);msgs.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));if(msgs.length>80)msgs.shift();drawMsgs();if(!quiet&&!cpOpen&&m.user_id!==me&&m.kind==='chat'){unread++;updDock()}}
-function drawMsgs(){let el=document.getElementById('ml');if(!el)return;el.innerHTML=msgs.map(m=>{let t=new Date(m.created_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});return m.kind==='system'?`<div class="cs">${esc(m.body)} · ${t}</div>`:`<div class="cu"><small>${t}</small> <b style="color:${m.user_id===me?'var(--gold)':'var(--paper)'}">${esc(m.nickname||'')}</b>：${esc(m.body)}</div>`}).join('');el.scrollTop=el.scrollHeight}
+function drawMsgs(){let el=document.getElementById('ml');if(!el)return;el.innerHTML=msgs.map(m=>{let t=new Date(m.created_at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});if(m.kind==='wolf')return `<div class="cu" style="color:#e2a46d"><small>${t}</small> 🐺 ${esc(m.nickname||'')}：${esc(m.body)}</div>`;return m.kind==='system'?`<div class="cs">${esc(m.body)} · ${t}</div>`:`<div class="cu"><small>${t}</small> <b style="color:${m.user_id===me?'var(--gold)':'var(--paper)'}">${esc(m.nickname||'')}</b>：${esc(m.body)}</div>`}).join('');el.scrollTop=el.scrollHeight}
 function cpToggle(){cpOpen=!cpOpen;cp.classList.toggle('show',cpOpen);if(cpOpen){unread=0;drawMsgs()}updDock()}
-async function sendMsg(){let t=mi.value.trim();if(!t||!rid)return;mi.value='';let r=await sb.rpc('nf_send_message',{p_room:rid,p_body:t});if(r.error){mi.value=t;mi.placeholder=zh(r.error)}else loadMsgs(true)}
+async function sendMsg(){let t=mi.value.trim();if(!t||!rid)return;mi.value='';let r=await sb.rpc('nf_send_message',{p_room:rid,p_body:t,p_wolf:!!(room&&room.status==='playing'&&room.phase==='night'&&myRole==='wolf')});if(r.error){mi.value=t;mi.placeholder=zh(r.error)}else loadMsgs(true)}
 function updDock(){dock.classList.toggle('show',!!rid);dock.innerHTML=`<button onclick="cpToggle()">💬 聊天${unread?`<b class="dot">${unread}</b>`:''}</button>${vOn?`<button onclick="micTog()">${micOn?'🎤 麦克风开':'🔇 麦克风关'}</button><button onclick="spkTog()">${spkOn?'🔊 扬声器开':'🔈 扬声器关'}</button><button onclick="voiceStop()">退出语音</button>`:'<button onclick="voiceStart()">🎧 加入语音</button>'}`}
 function watch(u,s){try{let src=actx.createMediaStreamSource(s),an=actx.createAnalyser();an.fftSize=512;src.connect(an);ana[u]=an}catch(e){}}
 function vtick(){let chg=false;for(const u in ana){ana[u].getByteTimeDomainData(vbuf);let s=0;for(let i=0;i<vbuf.length;i++){let v=(vbuf[i]-128)/128;s+=v*v}let on=Math.sqrt(s/vbuf.length)>0.05&&(u!==me||micOn);if(on!==spk.has(u)){on?spk.add(u):spk.delete(u);chg=true}}if(chg)markSpk()}
@@ -156,7 +156,7 @@ function voiceStop(){let was=vOn;vOn=false;clearInterval(vt);vt=null;for(const u
 
 document.head.insertAdjacentHTML('beforeend','<style>.gp{max-width:520px;margin:6px auto;padding:10px 14px;border:1px solid #5b303a;border-radius:10px;background:#150b10cc;font-size:13px;line-height:1.8}.gp .acts{justify-content:center;margin-top:8px}.gp .btn{padding:9px 12px;font-size:13px}.gp table{width:100%;border-collapse:collapse}.gp td{padding:3px 4px;border-bottom:1px solid #39242b}.pv{color:var(--gold)}.seat.dead{opacity:.3;filter:grayscale(1)}.seat.pick{border-color:#ff6a6a;box-shadow:0 0 12px #ff6a6a}</style>');
 ERR.push(['not enough players','人数还没坐满，无法开始'],['not all ready','还有玩家没有准备'],['wrong step','还没轮到你行动'],['you are dead','你已出局'],['cannot guard','不能连续两晚守护同一个人'],['cannot self-heal','按当前规则不能自救'],['cannot heal','解药不可用'],['cannot poison','毒药不可用，或还没选目标'],['must pick','必须先选一名玩家'],['abstain not allowed','本局不允许弃票'],['not voting time','现在不是投票时间'],['bad target','目标无效'],['not night','现在不是夜晚']);
-const PH={reveal:'身份揭晓',night:'夜晚',speech:'白天讨论',vote:'投票',ended:'游戏结束'},STP={guard:'守卫行动中',wolf:'狼人行动中',witch:'女巫行动中',seer:'预言家行动中'};
+const PH={reveal:'身份揭晓',hunter:'猎人开枪',night:'夜晚',speech:'白天讨论',vote:'投票',ended:'游戏结束'},STP={cupid:'丘比特行动中',guard:'守卫行动中',wolf:'狼人行动中',witch:'女巫行动中',seer:'预言家行动中'};
 let myRole=null,priv=[],allRoles=[],sel=null,acted='',flipped=false;
 async function loadGame(){if(!room||room.status==='lobby'){myRole=null;priv=[];allRoles=[];return}let [a,b]=await Promise.all([sb.from('nf_roles').select('*').eq('room_id',rid),sb.from('nf_private').select('*').eq('room_id',rid).order('created_at')]);allRoles=a.data||[];let mr=allRoles.find(x=>x.user_id===me);myRole=mr?mr.role:null;priv=b.data||[]}
 function myAlive(){let x=mem.find(y=>y.user_id===me);return !!(x&&x.alive)}
@@ -167,7 +167,7 @@ async function rematch(){let r=await sb.rpc('nf_rematch',{p_room:rid});lmsg=r.er
 async function gAct(step,extra,useSel){if(useSel&&!sel){lmsg='请先点选一名玩家';drawLobby();return}let r=await sb.rpc('nf_act',{p_room:rid,p_step:step,p_target:useSel?sel:null,p_extra:extra});if(r.error){lmsg=zh(r.error);drawLobby();return}acted=room.day+'-night-'+step;sel=null;lmsg='已提交';await load()}
 async function gVote(ab){if(!ab&&!sel){lmsg='请先点选一名玩家';drawLobby();return}let r=await sb.rpc('nf_vote',{p_room:rid,p_target:ab?null:sel});if(r.error){lmsg=zh(r.error);drawLobby();return}acted=room.day+'-vote-';sel=null;lmsg='已投票';await load()}
 function gameUI(){if(!room)return;updMute();
-document.querySelectorAll('.seat[data-u]').forEach(e=>{let q=mem.find(y=>y.user_id===e.dataset.u);e.classList.toggle('dead',!!q&&room.status!=='lobby'&&!q.alive);e.classList.toggle('pick',room.status==='playing'&&sel===e.dataset.u)});
+document.querySelectorAll('.seat[data-u]').forEach(e=>{let q=mem.find(y=>y.user_id===e.dataset.u);e.classList.toggle('dead',!!q&&room.status!=='lobby'&&!q.alive);e.classList.toggle('pick',room.status==='playing'&&(sel===e.dataset.u||sel2===e.dataset.u))});
 let bar=lb.querySelector('.lbar');
 if(room.status==='lobby'){if(room.host===me&&bar)bar.insertAdjacentHTML('afterbegin','<button class="btn" onclick="startGame()">开始游戏</button>');return}
 if(bar&&bar.firstElementChild)bar.firstElementChild.style.display='none';
@@ -175,23 +175,28 @@ let ph=room.phase,stp=room.step||'',rl=myRole,alive=myAlive(),rules=room.rules||
 let c=lb.querySelector('.ctr');if(c)c.innerHTML=`<b>${PH[ph]||ph}</b><br>第 ${room.day} 天${ph==='night'&&stp?'<br>'+(STP[stp]||''):''}<br>${ended?'':'⏳ <span id="cd"></span>'}`;
 if(ended){let rows=mem.map(m0=>{let ro=allRoles.find(x=>x.user_id===m0.user_id);return `<tr><td>${m0.seat}号</td><td>${esc(m0.nickname)}</td><td>${ro?S[ro.role][0]:'?'}</td><td>${m0.alive?'存活':'出局'}</td></tr>`}).join('');
 act=`<b>${esc(room.winner||'')}获胜！</b>　共进行 ${room.day} 天<table>${rows}</table><div class="acts"><button class="btn s" onclick="cpToggle()">查看游戏记录</button>${room.host===me?'<button class="btn" onclick="rematch()">重新开始</button>':''}<button class="btn g" onclick="leaveRoom()">返回大厅</button></div>`}
-else if(!alive)act='你已出局，请安静观战。';
+else if(ph==='hunter'&&rl==='hunter'&&!alive)act=`你是猎人，可以点选座位开枪带走一人。已选：<b>${sn}</b><br><button class="btn" onclick="gShoot()">开枪</button>`;else if(!alive)act='你已出局，请安静观战。';
 else if(ph==='reveal')act='请点击卡牌翻看你的身份，不要告诉别人。';
-else if(ph==='night'&&rl===stp){if(done)act='已提交，等待天亮…';else{let pick=`已选：<b>${sn}</b>（点选上方座位）<br>`;
- act=rl==='guard'?pick+'<button class="btn" onclick="gAct(\'guard\',null,true)">确认守护</button><button class="btn g" onclick="gAct(\'guard\',null,false)">不守护</button>'
- :rl==='wolf'?pick+'<button class="btn" onclick="gAct(\'wolf\',null,true)">袭击</button>'+(rules.wolf==='必须刀人'?'':'<button class="btn g" onclick="gAct(\'wolf\',null,false)">空刀</button>')
+else if(ph==='night'&&rl===stp){if(done)act='已提交，等待天亮…';else{let pick=`已选：<b>${sn}</b>（点选上方座位）<br>`,pick2=`请点选两名玩家作为情侣。已选：<b>${sn}${sel2?'、'+esc(nickOf(sel2)):''}</b><br>`;
+ act=rl==='cupid'?pick2+'<button class="btn" onclick="gCupid()">连成情侣</button>':rl==='guard'?pick+'<button class="btn" onclick="gAct(\'guard\',null,true)">确认守护</button><button class="btn g" onclick="gAct(\'guard\',null,false)">不守护</button>'
+ :rl==='wolf'?pick+'<div style="color:var(--mut);font-size:12px">可在💬聊天里和狼人同伴交流（仅狼人可见）</div><button class="btn" onclick="gAct(\'wolf\',null,true)">袭击</button>'+(rules.wolf==='必须刀人'?'':'<button class="btn g" onclick="gAct(\'wolf\',null,false)">空刀</button>')
  :rl==='witch'?pick+'<button class="btn" onclick="gAct(\'witch\',\'heal\',false)">使用解药</button><button class="btn s" onclick="gAct(\'witch\',\'poison\',true)">使用毒药</button><button class="btn g" onclick="gAct(\'witch\',\'skip\',false)">不使用</button>'
  :pick+'<button class="btn" onclick="gAct(\'seer\',null,true)">查验</button>'}}
-else if(ph==='night')act='夜晚，请闭眼等待……';
+else if(ph==='night')act='夜晚，请闭眼等待……';else if(ph==='hunter')act='猎人正在决定是否开枪……';
 else if(ph==='speech')act='自由讨论时间，可用语音或文字聊天。（只有存活玩家能开麦）';
 else if(ph==='vote')act=done?'已投票，等待其他玩家…':`已选：<b>${sn}</b>（点选上方座位）<br><button class="btn" onclick="gVote(false)">投票</button>${rules.abstain==='不允许弃票'?'':'<button class="btn g" onclick="gVote(true)">弃票</button>'}`;
 let card=rl?`<div class="fl ${flipped?'f':''}" onclick="flipped=!flipped;this.classList.toggle('f')" style="width:120px;margin:4px auto"><div class="fi" style="aspect-ratio:3/4.1"><div class="face front" style="display:grid;place-items:center;font-size:34px">❓</div><div class="face front" style="transform:rotateY(180deg)">${art(rl)}<div class="lab">${S[rl][0]}</div></div></div></div><div style="text-align:center;font-size:11px;color:var(--mut)">点击卡牌翻牌 / 隐藏</div>`:'';
 let pv=priv.slice(-4).map(p=>`<div class="pv">🔒 ${esc(p.body)}</div>`).join('');
 let el=lb.querySelector('.ring');if(el)el.insertAdjacentHTML('afterend',`<div class="gp">${ended?'':card}${pv}<div style="margin-top:6px">${act}</div></div>`)}
 function nickOf(u){let x=mem.find(y=>y.user_id===u);return x?x.nickname+'('+x.seat+'号)':''}
-const _ts=tapSeat;tapSeat=function(i){if(room&&room.status==='playing'){let x=mem.find(y=>y.seat===i);if(x&&x.alive){sel=x.user_id;drawLobby()}return}return _ts(i)};
+const _ts=tapSeat;tapSeat=function(i){if(room&&room.status==='playing'){let x=mem.find(y=>y.seat===i);if(x&&x.alive){if(myRole==='cupid'&&room.phase==='night'&&room.step==='cupid'){if(!sel||sel2){sel=x.user_id;sel2=null}else if(x.user_id!==sel)sel2=x.user_id}else sel=x.user_id;drawLobby()}return}return _ts(i)};
 setInterval(()=>{if(sb&&rid&&room&&room.status==='playing')sb.rpc('nf_tick',{p_room:rid}).then(()=>load(),()=>{})},2000);
 setInterval(()=>{let e=document.getElementById('cd');if(e&&room&&room.phase_end)e.textContent=Math.max(0,Math.ceil((new Date(room.phase_end)-Date.now())/1000))+' 秒'},500);
+
+ERR.push(['idiot cannot vote','白痴翻牌后不能再投票'],['not your turn to shoot','现在不是你开枪的时候'],['must pick two','请点选两名不同的玩家'],['dead cannot chat','出局玩家不能发言'],['chat closed','现在不是发言时间，白天才能聊天'],['wolf channel closed','现在不能使用狼人频道']);
+let sel2=null;
+async function gCupid(){if(!sel||!sel2){lmsg='请点选两名不同的玩家';drawLobby();return}let r=await sb.rpc('nf_act',{p_room:rid,p_step:'cupid',p_target:sel,p_extra:sel2});if(r.error){lmsg=zh(r.error);drawLobby();return}acted=room.day+'-night-cupid';sel=null;sel2=null;lmsg='已提交';await load()}
+async function gShoot(){if(!sel){lmsg='请先点选要带走的玩家';drawLobby();return}let r=await sb.rpc('nf_shoot',{p_room:rid,p_target:sel});lmsg=r.error?zh(r.error):'已开枪';sel=null;await load()}
 
 initSb();
 
