@@ -160,7 +160,7 @@ const PH={reveal:'身份揭晓',hunter:'猎人开枪',night:'夜晚',speech:'白
 let myRole=null,priv=[],allRoles=[],sel=null,acted='',flipped=false;
 async function loadGame(){if(!room||room.status==='lobby'){myRole=null;priv=[];allRoles=[];return}let [a,b]=await Promise.all([sb.from('nf_roles').select('*').eq('room_id',rid),sb.from('nf_private').select('*').eq('room_id',rid).order('created_at')]);allRoles=a.data||[];let mr=allRoles.find(x=>x.user_id===me);myRole=mr?mr.role:null;priv=b.data||[]}
 function myAlive(){let x=mem.find(y=>y.user_id===me);return !!(x&&x.alive)}
-function canTalk(){return !room||room.status!=='playing'||(room.phase==='speech'&&myAlive())}
+function canTalk(){return !room||room.status!=='playing'||(room.phase==='speech'&&room.speaker===me)}
 function updMute(){if(vstream)vstream.getAudioTracks().forEach(t=>t.enabled=micOn&&canTalk())}
 async function startGame(){let r=await sb.rpc('nf_start_game',{p_room:rid});lmsg=r.error?zh(r.error):'';flipped=false;sel=null;acted='';await load()}
 async function rematch(){let r=await sb.rpc('nf_rematch',{p_room:rid});lmsg=r.error?zh(r.error):'';sel=null;acted='';flipped=false;await load()}
@@ -172,10 +172,10 @@ let bar=lb.querySelector('.lbar');
 if(room.status==='lobby'){if(room.host===me&&bar)bar.insertAdjacentHTML('afterbegin','<button class="btn" onclick="startGame()">开始游戏</button><button class="btn s" onclick="addBots()">补满机器人(测试)</button><button class="btn g" onclick="rmBots()">移除机器人</button>');return}
 if(bar&&bar.firstElementChild)bar.firstElementChild.style.display='none';
 let ph=room.phase,stp=room.step||'',rl=myRole,alive=myAlive(),rules=room.rules||{},ended=room.status==='ended',key=room.day+'-'+ph+'-'+(ph==='night'?stp:''),done=acted===key,sn=sel?esc(nickOf(sel)):'无',act='';
-let c=lb.querySelector('.ctr');if(c)c.innerHTML=`<b>${PH[ph]||ph}</b><br>第 ${room.day} 天${ph==='night'&&stp?'<br>'+(STP[stp]||''):''}<br>${ended?'':'⏳ <span id="cd"></span>'}`;
+let c=lb.querySelector('.ctr');if(c)c.innerHTML=`<b>${PH[ph]||ph}</b><br>第 ${room.day} 天${ph==='night'&&stp?'<br>'+(STP[stp]||''):''}<br>${ph==='speech'&&room.speaker?'<br>发言：'+esc(nickOf(room.speaker)):''}<br>${ended?'':'⏳ <span id="cd"></span>'}`;
 if(ended){let rows=mem.map(m0=>{let ro=allRoles.find(x=>x.user_id===m0.user_id);return `<tr><td>${m0.seat}号</td><td>${esc(m0.nickname)}</td><td>${ro?S[ro.role][0]:'?'}</td><td>${m0.alive?'存活':'出局'}</td></tr>`}).join('');
 act=`<b>${esc(room.winner||'')}获胜！</b>　共进行 ${room.day} 天<table>${rows}</table><div class="acts"><button class="btn s" onclick="cpToggle()">查看游戏记录</button>${room.host===me?'<button class="btn" onclick="rematch()">重新开始</button>':''}<button class="btn g" onclick="leaveRoom()">返回大厅</button></div>`}
-else if(ph==='hunter'&&rl==='hunter'&&!alive)act=`你是猎人，可以点选座位开枪带走一人。已选：<b>${sn}</b><br><button class="btn" onclick="gShoot()">开枪</button>`;else if(!alive)act='你已出局，请安静观战。';
+else if(ph==='speech'&&room.speaker===me)act=`轮到你发言，可以开麦说话。说完可以提前结束。<br><button class="btn" onclick="gEnd()">结束发言</button>`;else if(ph==='hunter'&&rl==='hunter'&&!alive)act=`你是猎人，可以点选座位开枪带走一人。已选：<b>${sn}</b><br><button class="btn" onclick="gShoot()">开枪</button>`;else if(!alive)act='你已出局，请安静观战。';
 else if(ph==='reveal')act='请点击卡牌翻看你的身份，不要告诉别人。';
 else if(ph==='night'&&rl===stp){if(done)act='已提交，等待天亮…';else{let pick=`已选：<b>${sn}</b>（点选上方座位）<br>`,pick2=`请点选两名玩家作为情侣。已选：<b>${sn}${sel2?'、'+esc(nickOf(sel2)):''}</b><br>`;
  act=rl==='cupid'?pick2+'<button class="btn" onclick="gCupid()">连成情侣</button>':rl==='guard'?pick+'<button class="btn" onclick="gAct(\'guard\',null,true)">确认守护</button><button class="btn g" onclick="gAct(\'guard\',null,false)">不守护</button>'
@@ -183,7 +183,7 @@ else if(ph==='night'&&rl===stp){if(done)act='已提交，等待天亮…';else{l
  :rl==='witch'?pick+'<button class="btn" onclick="gAct(\'witch\',\'heal\',false)">使用解药</button><button class="btn s" onclick="gAct(\'witch\',\'poison\',true)">使用毒药</button><button class="btn g" onclick="gAct(\'witch\',\'skip\',false)">不使用</button>'
  :pick+'<button class="btn" onclick="gAct(\'seer\',null,true)">查验</button>'}}
 else if(ph==='night')act='夜晚，请闭眼等待……';else if(ph==='hunter')act='猎人正在决定是否开枪……';
-else if(ph==='speech')act='自由讨论时间，可用语音或文字聊天。（只有存活玩家能开麦）';
+else if(ph==='speech')act=`正在发言：<b>${esc(nickOf(room.speaker))}</b>，其他人请安静听。`;
 else if(ph==='vote')act=done?'已投票，等待其他玩家…':`已选：<b>${sn}</b>（点选上方座位）<br><button class="btn" onclick="gVote(false)">投票</button>${rules.abstain==='不允许弃票'?'':'<button class="btn g" onclick="gVote(true)">弃票</button>'}`;
 let card=rl?`<div class="fl ${flipped?'f':''}" onclick="flipped=!flipped;this.classList.toggle('f')" style="width:120px;margin:4px auto"><div class="fi" style="aspect-ratio:3/4.1"><div class="face front" style="display:grid;place-items:center;font-size:34px">❓</div><div class="face front" style="transform:rotateY(180deg)">${art(rl)}<div class="lab">${S[rl][0]}</div></div></div></div><div style="text-align:center;font-size:11px;color:var(--mut)">点击卡牌翻牌 / 隐藏</div>`:'';
 let pv=priv.slice(-4).map(p=>`<div class="pv">🔒 ${esc(p.body)}</div>`).join('');
@@ -201,6 +201,9 @@ async function gShoot(){if(!sel){lmsg='请先点选要带走的玩家';drawLobby
 ERR.push(['only the host can add','只有房主能在大厅里添加机器人'],['only the host can remove','只有房主能在大厅里移除机器人']);
 async function addBots(){let r=await sb.rpc('nf_add_bots',{p_room:rid});lmsg=r.error?zh(r.error):'已补满机器人（仅用于测试）';await load()}
 async function rmBots(){let r=await sb.rpc('nf_remove_bots',{p_room:rid});lmsg=r.error?zh(r.error):'已移除机器人';await load()}
+
+ERR.push(['not your turn to speak','现在不是你的发言时间']);
+async function gEnd(){let r=await sb.rpc('nf_end_speech',{p_room:rid});lmsg=r.error?zh(r.error):'';await load()}
 
 initSb();
 
