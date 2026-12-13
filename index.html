@@ -43,7 +43,13 @@ footer{border-top:1px solid #39232b;padding:22px 0 40px;color:#8f7f79;font-size:
 <p class="step">第一步 · 选择人数</p><div class="chips" id="chips"></div>
 <p class="step" style="margin-top:22px">第二步 · 选择玩法（当前 <span id="cur">6</span> 人局）</p><div class="modes" id="modeGrid"></div></section>
 <section id="roles"><div class="sh"><h2>角色图鉴 · GRIMOIRE</h2><small>点击身份卡翻牌查看</small></div><div class="grid" id="rg"></div></section>
-<section id="rules"><div class="sh"><h2>游戏规则</h2></div><p style="color:#c9b9b0;line-height:1.9;font-size:14px">夜晚，狼人与神职依次行动；天亮后公布结果，所有存活玩家发言并投票放逐一人。好人放逐所有狼人获胜，狼人数量不少于好人则狼人获胜。详细进阶规则会在第五阶段接入游戏引擎。</p></section></main>
+<section id="rules"><div class="sh"><h2>游戏规则</h2></div><style>.rl details{border:1px solid #50313a;border-radius:8px;background:#1a1016;margin:8px 0;padding:0 14px}.rl summary{cursor:pointer;padding:12px 0;color:var(--paper);letter-spacing:1px}.rl p,.rl li{color:#c9b9b0;font-size:13px;line-height:1.85}.rl ul{padding-left:18px;margin:0 0 12px}</style><div class="rl">
+<details open><summary>游戏目标与胜负</summary><ul><li>好人阵营（平民与神职）：找出并放逐所有狼人。</li><li>狼人阵营：让狼人数量不少于存活的好人。</li><li>情侣阵营（有丘比特时）：如果最后只剩一狼一好人的情侣，他们两人获胜。</li></ul></details>
+<details><summary>一局的流程</summary><ul><li>身份揭晓：每人只能看到自己的身份卡，点击翻牌。</li><li>夜晚（按顺序）：丘比特（仅第一晚）→ 守卫 → 狼人 → 女巫 → 预言家。没有轮到你时请闭眼等待。</li><li>天亮：公布昨夜死亡的人（平安夜则无人死亡）。第一天若开启警长竞选，先投票选警长。</li><li>轮流发言：按座位顺序一个人一个人说，只有轮到的人才能开麦；可提前结束发言。昨夜死亡的人是否有遗言，取决于规则。</li><li>投票：每人投一票放逐一人，票最高且唯一的人出局；可选择弃票（若规则允许）。</li><li>投票结束后进入下一个夜晚，直到有一方获胜。</li></ul></details>
+<details><summary>角色与技能</summary><ul><li><b>狼人</b>：夜晚与同伴选择一名玩家袭击；夜里可在聊天里和同伴交流（仅狼人可见）。</li><li><b>平民</b>：没有技能，靠发言与投票找出狼人。</li><li><b>预言家</b>：每晚查验一人，得知对方是“好人”还是“狼人”，结果只有自己知道。</li><li><b>女巫</b>：有一瓶解药和一瓶毒药，各用一次，且同一晚只能用一瓶。轮到她时会私下得知谁被袭击。解药能否自救依规则而定。</li><li><b>守卫</b>：每晚守护一人，使其免受狼人袭击；能否连续两晚守同一人依规则而定。若守卫与女巫救同一人，该人反而会死亡；守卫挡不住毒药。</li><li><b>猎人</b>：被袭击、被放逐或殉情出局时，可在 20 秒内开枪带走一人；被毒死则不能开枪。</li><li><b>白痴</b>：被投票放逐时翻牌免死，但之后不能再投票。</li><li><b>丘比特</b>：第一晚指定两名玩家为情侣，其中一人出局，另一人殉情。丘比特本人也可以是情侣之一。</li></ul></details>
+<details><summary>基础版与进阶版</summary><ul><li><b>基础版</b>：适合新手。6 人局为 2 狼人、预言家、女巫、2 平民；9 人起加入猎人。规则较简单，默认不开警长。</li><li><b>进阶版</b>：6 人起加入猎人，9 人起加入守卫，12 人起加入白痴和丘比特；默认开启警长竞选，出局玩家都有遗言。</li><li><b>自定义版</b>：自由调整每种角色数量（总数必须等于人数，狼人少于总人数一半）以及所有规则选项，并可保存自己的板子。</li><li>人数越多，狼人数量约为总人数的三分之一。</li></ul></details>
+<details><summary>警长与特殊规则</summary><ul><li><b>警长</b>：第一天投票选出，座位上显示 🎖️。放逐投票时警长的一票算 1.5 票；若发言顺序选“从警长左侧”，从警长旁边的座位开始。</li><li><b>警徽移交</b>：警长出局时有 20 秒把警徽交给一名活着的玩家，也可以不移交；规则选“不移交”则警徽直接流失。</li><li><b>平票</b>：规则为“平票PK”时，平票的玩家依次发言后重新投一次（平票玩家不能投票）；再次平票则无人出局。规则为“平票无人出局”则直接无人出局。</li><li><b>遗言</b>：可选“仅首夜出局有遗言”“全部有遗言”或“无遗言”。</li></ul></details>
+<details><summary>语音与聊天</summary><ul><li>点击“加入语音”并允许麦克风即可开麦。游戏中只有轮到你发言时才会自动开麦，其他时间自动静音。</li><li>白天活着的玩家可以文字聊天；夜晚只有狼人能在专属频道交流；出局的玩家不能发言。</li></ul></details></div></section></main>
 <footer>NIGHTFALL WEREWOLF · 第五阶段：游戏引擎核心已接入</footer>
 <div class="modal" id="m"><div class="mbx" id="mx"></div></div>
 <script>
