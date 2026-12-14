@@ -180,7 +180,7 @@ function voiceStop(){let was=vOn;vOn=false;clearInterval(vt);vt=null;for(const u
 
 document.head.insertAdjacentHTML('beforeend','<style>.gp{max-width:520px;margin:6px auto;padding:10px 14px;border:1px solid #5b303a;border-radius:10px;background:#150b10cc;font-size:13px;line-height:1.8}.gp .acts{justify-content:center;margin-top:8px}.gp .btn{padding:9px 12px;font-size:13px}.gp table{width:100%;border-collapse:collapse}.gp td{padding:3px 4px;border-bottom:1px solid #39242b}.pv{color:var(--gold)}.seat.dead{opacity:.3;filter:grayscale(1)}.seat.pick{border-color:#ff6a6a;box-shadow:0 0 12px #ff6a6a}</style>');
 ERR.push(['not enough players','人数还没坐满，无法开始'],['not all ready','还有玩家没有准备'],['wrong step','还没轮到你行动'],['you are dead','你已出局'],['cannot guard','不能连续两晚守护同一个人'],['cannot self-heal','按当前规则不能自救'],['cannot heal','解药不可用'],['cannot poison','毒药不可用，或还没选目标'],['must pick','必须先选一名玩家'],['abstain not allowed','本局不允许弃票'],['not voting time','现在不是投票时间'],['bad target','目标无效'],['not night','现在不是夜晚']);
-const PH={reveal:'身份揭晓',hunter:'猎人开枪',badge:'移交警徽',night:'夜晚',speech:'白天讨论',vote:'投票',ended:'游戏结束'},STP={cupid:'丘比特行动中',guard:'守卫行动中',wolf:'狼人行动中',witch:'女巫行动中',seer:'预言家行动中'};
+const PH={reveal:'身份揭晓',hunter:'猎人开枪',badge:'移交警徽',run:'警长竞选',night:'夜晚',speech:'白天讨论',vote:'投票',ended:'游戏结束'},STP={cupid:'丘比特行动中',guard:'守卫行动中',wolf:'狼人行动中',witch:'女巫行动中',seer:'预言家行动中'};
 let myRole=null,priv=[],allRoles=[],sel=null,acted='',flipped=false;
 async function loadGame(){if(!room||room.status==='lobby'){myRole=null;priv=[];allRoles=[];return}let [a,b]=await Promise.all([sb.from('nf_roles').select('*').eq('room_id',rid),sb.from('nf_private').select('*').eq('room_id',rid).order('created_at')]);allRoles=a.data||[];let mr=allRoles.find(x=>x.user_id===me);myRole=mr?mr.role:null;priv=b.data||[]}
 function myAlive(){let x=mem.find(y=>y.user_id===me);return !!(x&&x.alive)}
@@ -200,7 +200,7 @@ let c=lb.querySelector('.ctr');if(c)c.innerHTML=`<b>${PH[ph]||ph}</b><br>第 ${r
 if(ended){let rows=mem.map(m0=>{let ro=allRoles.find(x=>x.user_id===m0.user_id);return `<tr><td>${m0.seat}号</td><td>${esc(m0.nickname)}</td><td>${ro?S[ro.role][0]:'?'}</td><td>${m0.alive?'存活':'出局'}</td></tr>`}).join('');
 act=`<b>${esc(room.winner||'')}获胜！</b>　共进行 ${room.day} 天<table>${rows}</table><div class="acts"><button class="btn s" onclick="cpToggle()">查看游戏记录</button>${room.host===me?'<button class="btn" onclick="rematch()">重新开始</button>':''}<button class="btn g" onclick="leaveRoom()">返回大厅</button></div>`}
 else if(ph==='speech'&&room.speaker===me)act=`轮到你发言，可以开麦说话。说完可以提前结束。<br><button class="btn" onclick="gEnd()">结束发言</button>`;else if(ph==='badge'&&!alive)act=`如果你是出局的警长，点选座位移交警徽。已选：<b>${sn}</b><br><button class="btn" onclick="gBadge(true)">移交</button><button class="btn g" onclick="gBadge(false)">不移交</button>`;else if(ph==='hunter'&&rl==='hunter'&&!alive)act=`你是猎人，可以点选座位开枪带走一人。已选：<b>${sn}</b><br><button class="btn" onclick="gShoot()">开枪</button>`;else if(!alive)act=(rules.spec==='禁止观战'?'你已出局，本局禁止观战。':rules.spec==='出局玩家可观战'?'你已出局，可以观战：座位上会显示每个人的身份。':'你已出局，请安静观战。');
-else if(ph==='reveal')act='请点击卡牌翻看你的身份，不要告诉别人。';
+else if(ph==='reveal')act='请点击卡牌翻看你的身份，不要告诉别人。';else if(ph==='run')act=done?'已选择，等待其他玩家…':'要参选警长吗？警长的票在放逐投票时算 1.5 票。<br><button class="btn" onclick="gRun(true)">参选</button><button class="btn g" onclick="gRun(false)">不参选</button>';
 else if(ph==='night'&&rl===stp&&room.day===1&&rules.firstNight==='首夜无技能'&&rl!=='wolf'&&rl!=='cupid')act='首夜没有技能，请闭眼等待。';else if(ph==='night'&&rl===stp){if(done)act='已提交，等待天亮…';else{let pick=`已选：<b>${sn}</b>（点选上方座位）<br>`,pick2=`请点选两名玩家作为情侣。已选：<b>${sn}${sel2?'、'+esc(nickOf(sel2)):''}</b><br>`;
  act=rl==='cupid'?pick2+'<button class="btn" onclick="gCupid()">连成情侣</button>':rl==='guard'?pick+'<button class="btn" onclick="gAct(\'guard\',null,true)">确认守护</button><button class="btn g" onclick="gAct(\'guard\',null,false)">不守护</button>'
  :rl==='wolf'?pick+'<div style="color:var(--mut);font-size:12px">可在💬聊天里和狼人同伴交流（仅狼人可见）</div><button class="btn" onclick="gAct(\'wolf\',null,true)">袭击</button>'+(rules.wolf==='必须刀人'?'':'<button class="btn g" onclick="gAct(\'wolf\',null,false)">空刀</button>')
@@ -249,7 +249,7 @@ function musicTog(){mOn=!mOn;try{localStorage.setItem('nfMusic',mOn?'on':'off')}
 document.addEventListener('pointerdown',()=>{if(mOn){musicInit();if(mx&&mx.c.state!=='running')mx.c.resume()}musicVol()});
 musicIcon();
 
-ERR.push(['not your turn to pass','现在不是你移交警徽的时候'],['pk candidates cannot vote','平票玩家在PK时不能投票']);
+ERR.push(['not your turn to pass','现在不是你移交警徽的时候'],['pk candidates cannot vote','候选人（参选或平票的玩家）本轮不能投票']);
 async function gBadge(go){if(go&&!sel){lmsg='请先点选要移交的玩家';drawLobby();return}let r=await sb.rpc('nf_pass_badge',{p_room:rid,p_target:go?sel:null});lmsg=r.error?zh(r.error):'已处理';sel=null;await load()}
 
 let PUB=false;
@@ -286,6 +286,9 @@ async function logout(){voiceStop();await sb.auth.signOut();location.reload()}
 
 ERR.push(['skills are disabled','首夜规则：首夜没有这个技能']);
 function spRole(x){let ro=(room&&room.status==='playing'&&allRoles.length>1)?allRoles.find(y=>y.user_id===x.user_id):null;return ro&&S[ro.role]?S[ro.role][0]+' ':''}
+
+ERR.push(['not sheriff registration','现在不是警长报名时间']);
+async function gRun(go){let r=await sb.rpc('nf_run_sheriff',{p_room:rid,p_run:go});if(r.error){lmsg=zh(r.error);drawLobby();return}acted=room.day+'-run-';lmsg=go?'你已参选':'你选择不参选';await load()}
 
 initSb();
 
